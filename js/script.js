@@ -3,6 +3,14 @@
 const title = document.getElementsByTagName("h1")[0];
 const buttonPlus = document.querySelector(".screen-btn");
 
+const cmsOpen = document.getElementById("cms-open");
+const cmsVariants = document.querySelector(".hidden-cms-variants");
+const cmsSelect = document.getElementById("cms-select");
+const cmsOtherInput = document.getElementById("cms-other-input");
+const cmsOtherWrapper = cmsVariants
+  ? cmsVariants.querySelector(".main-controls__input")
+  : null;
+
 const otherItemsPercent = document.querySelectorAll(".other-items-percent");
 const otherItemsNumber = document.querySelectorAll(".other-items-number");
 
@@ -54,7 +62,42 @@ const setLeftControlsDisabled = (disabled) => {
   });
   if (buttonPlus) buttonPlus.disabled = disabled;
 };
+
+const setCmsVariantsVisible = (visible) => {
+  if (!cmsVariants) return;
+  cmsVariants.style.display = visible ? "flex" : "none"; // чисто flex
+};
+const setCmsOtherVisible = (visible) => {
+  if (!cmsOtherWrapper) return;
+  cmsOtherWrapper.style.display = visible ? "block" : "none";
+};
+const syncCmsUI = () => {
+  const isOn = !!cmsOpen?.checked;
+  setCmsVariantsVisible(isOn);
+  if (!isOn) {
+    if (cmsSelect) cmsSelect.value = "";
+    if (cmsOtherInput) cmsOtherInput.value = "";
+    setCmsOtherVisible(false);
+    return;
+  }
+  const isOther = cmsSelect?.value === "other";
+  setCmsOtherVisible(isOther);
+};
+const getCmsPercent = () => {
+  if (!cmsOpen?.checked) return 0;
+  const v = (cmsSelect?.value ?? "").trim();
+  const numeric = Number(v);
+  if (Number.isFinite(numeric) && numeric > 0) return numeric;
+  if (v === "other") {
+    const other = Number((cmsOtherInput?.value ?? "").trim());
+    if (Number.isFinite(other) && other > 0) return other;
+  }
+  return 0;
+};
+
 const appData = {
+  cmsPercent: 0,
+  cmsAddedPrice: 0,
   title: "",
   screens: [],
   count: 0,
@@ -81,6 +124,10 @@ const appData = {
     updateStartButtonState();
     screens = document.querySelectorAll(".screen");
     screens.forEach(bindScreenEvents);
+    if (cmsOpen) cmsOpen.addEventListener("change", syncCmsUI);
+    if (cmsSelect) cmsSelect.addEventListener("change", syncCmsUI);
+    if (cmsOtherInput) cmsOtherInput.addEventListener("input", () => {});
+    syncCmsUI();
     if (inputRange && inputRangeValue) {
       const onRollbackInput = () => {
         inputRangeValue.textContent = inputRange.value;
@@ -133,6 +180,8 @@ const appData = {
     this.servicePercentPrice = 0;
     this.servicesPercent = {};
     this.servicesNumber = {};
+    this.cmsPercent = 0;
+    this.cmsAddedPrice = 0;
   },
 
   showResult: function () {
@@ -212,11 +261,19 @@ const appData = {
     }
     this.fullPrice =
       this.screenPrice + this.servicePricesNumber + this.servicePricesPercent;
+    this.cmsPercent = getCmsPercent();
+    this.cmsAddedPrice = this.fullPrice * (this.cmsPercent / 100);
+    this.fullPrice = this.fullPrice + this.cmsAddedPrice;
     this.servicePercentPrice =
       this.fullPrice - this.screenPrice * (this.rollback / 100);
   },
 
   reset: function () {
+    if (cmsOpen) cmsOpen.checked = false;
+    if (cmsSelect) cmsSelect.value = "";
+    if (cmsOtherInput) cmsOtherInput.value = "";
+    setCmsOtherVisible(false);
+    setCmsVariantsVisible(false);
     this.isCalculated = false;
     this.clearCalcState();
     screens = document.querySelectorAll(".screen");
