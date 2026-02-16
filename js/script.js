@@ -11,8 +11,8 @@ const cmsOtherWrapper = cmsVariants
   ? cmsVariants.querySelector(".main-controls__input")
   : null;
 
-const otherItemsPercent = document.querySelectorAll(".other-items-percent");
-const otherItemsNumber = document.querySelectorAll(".other-items-number");
+const otherItemsPercent = document.querySelectorAll(".other-items.percent");
+const otherItemsNumber = document.querySelectorAll(".other-items.number");
 
 const inputRange = document.querySelector(".rollback input");
 const inputRangeValue = document.querySelector(".rollback .range-value");
@@ -69,7 +69,7 @@ const setCmsVariantsVisible = (visible) => {
 };
 const setCmsOtherVisible = (visible) => {
   if (!cmsOtherWrapper) return;
-  cmsOtherWrapper.style.display = visible ? "block" : "none";
+  cmsOtherWrapper.style.display = visible ? "flex" : "none";
 };
 const syncCmsUI = () => {
   const isOn = !!cmsOpen?.checked;
@@ -86,13 +86,12 @@ const syncCmsUI = () => {
 const getCmsPercent = () => {
   if (!cmsOpen?.checked) return 0;
   const v = (cmsSelect?.value ?? "").trim();
-  const numeric = Number(v);
-  if (Number.isFinite(numeric) && numeric > 0) return numeric;
   if (v === "other") {
     const other = Number((cmsOtherInput?.value ?? "").trim());
-    if (Number.isFinite(other) && other > 0) return other;
+    return Number.isFinite(other) && other > 0 ? other : 0;
   }
-  return 0;
+  const numeric = Number(v);
+  return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
 };
 
 const appData = {
@@ -103,7 +102,7 @@ const appData = {
   count: 0,
   screenPrice: 0,
   adaptive: true,
-  rollback: 10,
+  rollback: 0,
   servicePricesPercent: 0,
   servicePricesNumber: 0,
   fullPrice: 0,
@@ -118,6 +117,10 @@ const appData = {
   },
 
   init: function () {
+    const disabled = getLeftControls();
+    disabled.forEach((elem, index) => {
+      elem.disabled = false;
+    });
     this.addTitle();
     resetBtn.style.display = "none";
     resetBtn.id = "reset";
@@ -129,8 +132,9 @@ const appData = {
     if (cmsOtherInput) cmsOtherInput.addEventListener("input", () => {});
     syncCmsUI();
     if (inputRange && inputRangeValue) {
+      if (cmsOtherInput) cmsOtherInput.addEventListener("input", syncCmsUI);
       const onRollbackInput = () => {
-        inputRangeValue.textContent = inputRange.value;
+        inputRangeValue.textContent = inputRange.value + "%";
         this.rollback = Number(inputRange.value);
         if (this.isCalculated) {
           this.recalcRollbackOnly();
@@ -186,7 +190,9 @@ const appData = {
 
   showResult: function () {
     total.value = this.screenPrice;
-    totalCountOther.value = this.count;
+    totalCount.value = this.count;
+    totalCountOther.value =
+      this.servicePricesNumber + this.servicePricesPercent + this.cmsAddedPrice;
     fullTotalCount.value = this.fullPrice;
     totalCountRollback.value = this.servicePercentPrice;
   },
@@ -262,8 +268,11 @@ const appData = {
     this.fullPrice =
       this.screenPrice + this.servicePricesNumber + this.servicePricesPercent;
     this.cmsPercent = getCmsPercent();
-    this.cmsAddedPrice = this.fullPrice * (this.cmsPercent / 100);
-    this.fullPrice = this.fullPrice + this.cmsAddedPrice;
+    const baseFullPrice =
+      this.screenPrice + this.servicePricesNumber + this.servicePricesPercent;
+    this.cmsPercent = getCmsPercent();
+    this.cmsAddedPrice = baseFullPrice * (this.cmsPercent / 100);
+    this.fullPrice = baseFullPrice + this.cmsAddedPrice;
     this.servicePercentPrice =
       this.fullPrice - this.screenPrice * (this.rollback / 100);
   },
@@ -300,9 +309,9 @@ const appData = {
     totalCountRollback.value = "";
     if (totalCount) totalCount.value = "";
     if (inputRange && inputRangeValue) {
-      inputRange.value = "10";
-      inputRangeValue.textContent = "10";
-      this.rollback = 10;
+      inputRange.value = "0";
+      inputRangeValue.textContent = "0%";
+      this.rollback = 0;
     }
     this.unlockUIAfterReset();
 
